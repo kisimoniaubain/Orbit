@@ -1,32 +1,48 @@
 import React, { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
 import { getCart, removeFromCart, clearCart } from '../lib/cart'
-import { api } from '../lib/api'
+import { api, getToken } from '../lib/api'
 
 export default function Cart() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const [cart, setCart] = useState(getCart())
   const [loading, setLoading] = useState(false)
-  const total = cart.reduce((a, c) => a + (c.price || 0), 0)
+  const [error, setError] = useState('')
+  const total = cart.reduce((a, c) => a + (Number(c.price) || 0), 0)
   const checkout = async () => {
+    if (!cart.length) return
+    if (!getToken()) {
+      navigate('/signin')
+      return
+    }
     setLoading(true)
+    setError('')
     try {
-      for (const c of cart) {
-        await api('/api/purchases', { method: 'POST', body: JSON.stringify({ productId: c.id, productName: c.name, amount: c.price || 0, paymentMethod: 'card' }) })
+      const result = await api('/api/purchases/checkout', {
+        method: 'POST',
+        body: JSON.stringify({ productIds: cart.map(item => item.id) }),
+      })
+      if (result.checkoutUrl) {
+        window.location.assign(result.checkoutUrl)
+        return
       }
       clearCart()
       setCart([])
-      navigate('/purchases')
-    } catch (e) { alert(e.message) }
-    setLoading(false)
+      navigate('/downloads')
+    } catch (e) {
+      setError(e.message || 'Checkout failed. Please try again.')
+      setLoading(false)
+    }
   }
   return (
     <>
       <Navbar />
       <main className="container-orbit" style={{ padding: '40px 24px 64px' }}>
         <h1 className="orbit-h2 mb-3">Cart</h1>
+        {searchParams.get('checkout') === 'cancelled' && <p role="status" className="orbit-small mb-3">Checkout was cancelled; your cart is unchanged.</p>}
         {cart.length === 0 ? (
           <div className="orbit-card" style={{ padding: 24 }}><p className="orbit-body">Your cart is empty. Browse templates to add items.</p><Link to="/templates" className="btn-orbit btn-orbit-primary">Browse Templates</Link></div>
         ) : (
@@ -44,6 +60,7 @@ export default function Cart() {
               <div style={{ fontSize: 20, fontWeight: 800 }}>Total: ${total}</div>
               <button className="btn-orbit btn-orbit-primary" disabled={loading} onClick={checkout}>{loading ? 'Processing...' : 'Checkout'}</button>
             </div>
+            {error && <div role="alert" className="orbit-small mt-3" style={{ color: 'var(--orbit-danger)' }}>{error}</div>}
           </>
         )}
       </main>

@@ -1,14 +1,9 @@
 import { api } from './api'
 
 export async function loadProducts() {
-  try {
-    const data = await api('/api/products')
-    if (Array.isArray(data) && data.length > 0) {
-      return data.map(p => ({ ...p, id: p.id || p._id }))
-    }
-  } catch (e) {}
-  const { templates } = await import('../data/templates')
-  return [...templates]
+  const data = await api('/api/products')
+  if (!Array.isArray(data)) throw new Error('The product service returned an invalid response')
+  return data.map(product => ({ ...product, id: product.slug || product.id || product._id }))
 }
 
 

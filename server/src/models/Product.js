@@ -1,5 +1,6 @@
 const mongoose = require('mongoose')
 const ProductSchema = new mongoose.Schema({
+  slug: { type: String, unique: true, sparse: true, trim: true, lowercase: true },
   name: String,
   tagline: String,
   description: String,

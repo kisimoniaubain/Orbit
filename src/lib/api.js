@@ -14,3 +14,43 @@ export async function api(path, options = {}) {
   if (!res.ok) throw new Error((data && data.error) || res.statusText)
   return data
 }
+
+export async function downloadFile(path, filename) {
+  const headers = {}
+  const token = getToken()
+  if (token) headers.Authorization = `Bearer ${token}`
+
+  const res = await fetch(BASE + path, { headers })
+  if (!res.ok) {
+    let error = res.statusText
+    try {
+      const data = await res.json()
+      if (data?.error) error = data.error
+    } catch {}
+    throw new Error(error)
+  }
+
+  const objectUrl = URL.createObjectURL(await res.blob())
+  const link = document.createElement('a')
+  link.href = objectUrl
+  if (filename) link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000)
+}
+
+export async function uploadFile(file) {
+  const headers = {}
+  const token = getToken()
+  if (token) headers.Authorization = `Bearer ${token}`
+  const formData = new FormData()
+  formData.append('file', file)
+
+  const res = await fetch(`${BASE}/api/upload`, { method: 'POST', headers, body: formData })
+  const text = await res.text()
+  let data
+  try { data = text ? JSON.parse(text) : null } catch { data = null }
+  if (!res.ok) throw new Error(data?.error || res.statusText || 'Upload failed')
+  return data
+}

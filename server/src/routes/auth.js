@@ -12,6 +12,10 @@ function generateCode() { return String(Math.floor(100000 + Math.random() * 9000
 function normalizeEmail(email) {
   return typeof email === 'string' ? email.trim().toLowerCase() : ''
 }
+function isConfiguredAdmin(email) {
+  const admins = (process.env.ADMIN_EMAILS || '').split(',').map(normalizeEmail).filter(Boolean)
+  return admins.includes(email)
+}
 function findUserByEmail(email) {
   const escapedEmail = email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   return User.findOne({ email: { $regex: `^${escapedEmail}$`, $options: 'i' } })
@@ -34,7 +38,12 @@ router.post('/register', async (req, res) => {
   const exists = await findUserByEmail(normalizedEmail)
   if (exists) return res.status(409).json({ error: 'Email in use' })
   const passwordHash = await bcrypt.hash(password, 10)
-  const user = await User.create({ name, email: normalizedEmail, passwordHash, role: 'user' })
+  const user = await User.create({
+    name,
+    email: normalizedEmail,
+    passwordHash,
+    role: isConfiguredAdmin(normalizedEmail) ? 'admin' : 'user',
+  })
   const token = jwt.sign({ id: user._id, email: user.email, role: user.role }, process.env.JWT_SECRET || 'devsecret')
   const emailSent = await sendWelcomeEmailTo(user, 'Registration')
   const emailWarning = emailSent ? undefined : 'Your account was created, but the welcome email could not be delivered.'
@@ -56,6 +65,10 @@ router.post('/login', async (req, res) => {
   if (!user) return res.status(401).json({ error: 'No account found with this email' })
   const ok = await bcrypt.compare(password, user.passwordHash)
   if (!ok) return res.status(401).json({ error: 'Incorrect password' })
+  if (isConfiguredAdmin(user.email) && user.role !== 'admin') {
+    user.role = 'admin'
+    await user.save()
+  }
   const code = generateCode()
   await VerificationCode.deleteMany({ email: user.email, purpose: 'login' })
   await VerificationCode.create({ email: user.email, code, purpose: 'login', expiresAt: new Date(Date.now() + 10 * 60 * 1000) })
@@ -88,10 +101,17 @@ router.post('/google', async (req, res) => {
   let user = await findUserByEmail(normalizedEmail)
   const isNewUser = !user
   if (!user) {
-    user = await User.create({ name, email: normalizedEmail, passwordHash: '', role: 'user', avatarUrl: picture })
+    user = await User.create({
+      name,
+      email: normalizedEmail,
+      passwordHash: '',
+      role: isConfiguredAdmin(normalizedEmail) ? 'admin' : 'user',
+      avatarUrl: picture,
+    })
   } else {
     if (picture) user.avatarUrl = picture
     if (name) user.name = name
+    if (isConfiguredAdmin(user.email)) user.role = 'admin'
     await user.save()
   }
   // OTP verification
@@ -116,9 +136,38 @@ router.get('/me', auth, async (req, res) => {
 })
 
 router.put('/profile', auth, async (req, res) => {
-  const { name, avatarUrl } = req.body
-  const user = await User.findByIdAndUpdate(req.user.id, { name, avatarUrl }, { new: true })
+  const name = typeof req.body.name === 'string' ? req.body.name.trim() : ''
+  if (!name || name.length > 100) return res.status(400).json({ error: 'Name must be between 1 and 100 characters' })
+  const updates = { name }
+  if (req.body.avatarUrl !== undefined) {
+    if (typeof req.body.avatarUrl !== 'string' || req.body.avatarUrl.length > 2048) {
+      return res.status(400).json({ error: 'Invalid avatar URL' })
+    }
+    updates.avatarUrl = req.body.avatarUrl.trim()
+  }
+  const user = await User.findByIdAndUpdate(req.user.id, updates, { new: true, runValidators: true })
+  if (!user) return res.status(404).json({ error: 'Account not found' })
   res.json({ user: { id: user._id, name: user.name, email: user.email, role: user.role, avatarUrl: user.avatarUrl } })
+})
+
+router.post('/change-password', auth, async (req, res) => {
+  const { currentPassword, newPassword } = req.body
+  if (typeof currentPassword !== 'string' || typeof newPassword !== 'string' || newPassword.length < 8 || newPassword.length > 128) {
+    return res.status(400).json({ error: 'Enter your current password and a new password of at least 8 characters' })
+  }
+  try {
+    const user = await User.findById(req.user.id)
+    if (!user) return res.status(404).json({ error: 'Account not found' })
+    if (!user.passwordHash || !(await bcrypt.compare(currentPassword, user.passwordHash))) {
+      return res.status(400).json({ error: 'Current password is incorrect or password changes are unavailable for this account' })
+    }
+    user.passwordHash = await bcrypt.hash(newPassword, 10)
+    await user.save()
+    res.json({ ok: true })
+  } catch (error) {
+    console.error('Password change failed:', error.message)
+    res.status(500).json({ error: 'Could not change password' })
+  }
 })
 
 module.exports = router

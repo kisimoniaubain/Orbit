@@ -1,16 +1,36 @@
 import React, { useState, useEffect } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Search, Menu, X, Rocket, User, LogOut, Heart } from 'lucide-react'
 import { getUser, logout, refreshUser, isAdmin } from '../lib/auth'
-import { getFavorites } from '../lib/favorites'
-import { gravatarUrl } from '../lib/gravatar'
+import { getFavorites, setFavorites, subscribeFavorites } from '../lib/favorites'
+import { api, getToken } from '../lib/api'
 
 export default function Navbar() {
   const [open, setOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [avatarOpen, setAvatarOpen] = useState(false)
   const [userTick, setUserTick] = useState(0)
-  useEffect(() => { if (getUser()) refreshUser().then(() => setUserTick(t => t + 1)) }, [])
+  const [searchQuery, setSearchQuery] = useState('')
+  const navigate = useNavigate()
+  useEffect(() => {
+    const unsubscribe = subscribeFavorites(() => setUserTick(tick => tick + 1))
+    const refreshUserDisplay = () => setUserTick(tick => tick + 1)
+    window.addEventListener('orbit-user-updated', refreshUserDisplay)
+    let active = true
+    if (getToken()) {
+      refreshUser().then(() => {
+        if (active) setUserTick(tick => tick + 1)
+      }).catch(error => console.error('Could not refresh account:', error))
+      api('/api/favorites').then(favorites => {
+        if (active) setFavorites(favorites.map(product => product.slug || product.id || product._id))
+      }).catch(error => console.error('Could not load saved products:', error))
+    }
+    return () => {
+      active = false
+      unsubscribe()
+      window.removeEventListener('orbit-user-updated', refreshUserDisplay)
+    }
+  }, [])
   const loc = useLocation()
   const links = [
     { to: '/templates', label: 'Templates' },
@@ -81,12 +101,16 @@ export default function Navbar() {
         </div>
       </div>
       {searchOpen && (
-        <div className="container-orbit pb-3">
+        <form className="container-orbit pb-3" onSubmit={event => {
+          event.preventDefault()
+          navigate(`/templates?q=${encodeURIComponent(searchQuery.trim())}`)
+          setSearchOpen(false)
+        }}>
           <div className="position-relative">
             <Search size={16} style={{ position: 'absolute', left: 12, top: 12, color: 'var(--orbit-text-muted)' }} />
-            <input className="form-control" placeholder="Search templates, categories, or technologies..." style={{ paddingLeft: 36, borderRadius: 'var(--orbit-radius-sm)' }} />
+            <input className="form-control" value={searchQuery} onChange={event => setSearchQuery(event.target.value)} placeholder="Search templates, categories, or technologies..." style={{ paddingLeft: 36, borderRadius: 'var(--orbit-radius-sm)' }} aria-label="Search marketplace" />
           </div>
-        </div>
+        </form>
       )}
       {open && (
         <div className="d-lg-none border-top" style={{ background: 'var(--orbit-surface)' }}>
@@ -103,6 +127,3 @@ export default function Navbar() {
     </nav>
   )
 }
-
-
-

@@ -73,7 +73,7 @@ const AdminCategories = () => {
         setCategories(categories.filter(c => (c._id || c.id) !== id))
         message.success('Category deleted successfully')
       } catch (e) {
-        message.error('Failed to delete category')
+        message.error('Failed to delete category: ' + e.message)
       }
     }
   }

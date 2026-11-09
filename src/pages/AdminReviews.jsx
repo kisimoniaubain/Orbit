@@ -6,10 +6,29 @@ export default function AdminReviews() {
   const [reviews, setReviews] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const load = () => api('/api/reviews').then(setReviews).catch(e => setError(e.message)).finally(() => setLoading(false))
+  const load = async () => {
+    setLoading(true)
+    setError('')
+    try { setReviews(await api('/api/reviews')) }
+    catch (e) { setError(e.message || 'Could not load reviews.') }
+    finally { setLoading(false) }
+  }
   useEffect(() => { load() }, [])
-  const remove = async (id) => { if (!confirm('Delete review?')) return; await api('/api/reviews/' + id, { method: 'DELETE' }); load() }
-  const approve = async (r) => { await api('/api/reviews/' + r._id, { method: 'PUT', body: JSON.stringify({ status: 'approved' }) }); load() }
+  const moderate = async (review, status) => {
+    setError('')
+    try {
+      await api(`/api/reviews/${review._id}`, { method: 'PUT', body: JSON.stringify({ status }) })
+      await load()
+    } catch (e) { setError(e.message || 'Could not update review.') }
+  }
+  const remove = async id => {
+    if (!confirm('Delete review?')) return
+    setError('')
+    try {
+      await api(`/api/reviews/${id}`, { method: 'DELETE' })
+      await load()
+    } catch (e) { setError(e.message || 'Could not delete review.') }
+  }
   return (
     <div className="admin-layout">
       <AdminSidebar />
@@ -31,7 +50,8 @@ export default function AdminReviews() {
                     <td>{r.comment}</td>
                     <td>{r.status}</td>
                     <td className="d-flex gap-1">
-                      {r.status !== 'approved' && <button className="btn-orbit btn-orbit-ghost" style={{ padding: '4px 8px', fontSize: 12 }} onClick={() => approve(r)}>Approve</button>}
+                      {r.status !== 'approved' && <button className="btn-orbit btn-orbit-ghost" style={{ padding: '4px 8px', fontSize: 12 }} onClick={() => moderate(r, 'approved')}>Approve</button>}
+                      {r.status !== 'rejected' && <button className="btn-orbit btn-orbit-ghost" style={{ padding: '4px 8px', fontSize: 12 }} onClick={() => moderate(r, 'rejected')}>Reject</button>}
                       <button className="btn-orbit btn-orbit-ghost" style={{ padding: '4px 8px', fontSize: 12, color: 'var(--orbit-danger)' }} onClick={() => remove(r._id)}>Delete</button>
                     </td>
                   </tr>

@@ -1,26 +1,42 @@
 import React, { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { loadProducts, deleteProduct, updateProduct } from '../lib/products'
+import { deleteProduct, updateProduct } from '../lib/products'
 import AdminSidebar from '../components/AdminSidebar'
 import Modal from '../components/Modal'
+import { api } from '../lib/api'
 
 export default function AdminTemplates() {
   const [query, setQuery] = useState('')
   const [toDelete, setToDelete] = useState(null)
   const [list, setList] = useState([])
-  const reload = () => apiList()
+  const [error, setError] = useState('')
   const apiList = async () => {
     try {
-      const res = await fetch((import.meta.env.VITE_API_URL || 'http://localhost:5000') + '/api/products?includeUnpublished=1')
-      const data = await res.json()
-      setList(Array.isArray(data) ? data.map(p => ({ ...p, id: p.id || p._id })) : [])
-    } catch { loadProducts().then(setList) }
+      const data = await api('/api/products?includeUnpublished=1')
+      setList(Array.isArray(data) ? data.map(p => ({ ...p, id: p.slug || p.id || p._id })) : [])
+      setError('')
+    } catch (e) {
+      setError(e.message || 'Could not load products.')
+    }
   }
   useEffect(() => { apiList() }, [])
   const filtered = list.filter(t => (t.name || '').toLowerCase().includes(query.toLowerCase()))
-  const handleDelete = (id) => { deleteProduct(id).then(() => apiList()); setToDelete(null) }
-  const togglePublish = (t) => {
-    updateProduct(t.id || t._id, { published: t.published === false }).then(() => apiList())
+  const handleDelete = async id => {
+    try {
+      await deleteProduct(id)
+      setToDelete(null)
+      await apiList()
+    } catch (e) {
+      setError(e.message || 'Could not archive product.')
+    }
+  }
+  const togglePublish = async t => {
+    try {
+      await updateProduct(t.id || t._id, { published: t.published === false })
+      await apiList()
+    } catch (e) {
+      setError(e.message || 'Could not update product status.')
+    }
   }
   return (
     <div className="admin-layout">
@@ -30,6 +46,7 @@ export default function AdminTemplates() {
           <h1 className="orbit-h2 mb-0">Products</h1>
           <Link to="/admin/add" className="btn-orbit btn-orbit-primary">Add Product</Link>
         </div>
+        {error && <div role="alert" className="orbit-small mb-3" style={{ color: 'var(--orbit-danger)' }}>{error}</div>}
         <input className="form-control mb-3" placeholder="Search products..." value={query} onChange={e=>setQuery(e.target.value)} style={{ maxWidth: 320 }} />
         <div className="admin-card">
           <div className="table-responsive">
@@ -59,11 +76,11 @@ export default function AdminTemplates() {
             </table>
           </div>
         </div>
-        <Modal open={!!toDelete} onClose={()=>setToDelete(null)} title="Delete product?">
-          <p className="orbit-body">This action cannot be undone. Delete {toDelete?.name}?</p>
+        <Modal open={!!toDelete} onClose={()=>setToDelete(null)} title="Archive product?">
+          <p className="orbit-body">This hides {toDelete?.name} from the marketplace. Existing customer purchases remain available.</p>
           <div className="d-flex gap-2 justify-content-end">
             <button className="btn-orbit btn-orbit-secondary" onClick={()=>setToDelete(null)}>Cancel</button>
-            <button className="btn-orbit btn-orbit-primary" style={{ background: 'var(--orbit-danger)' }} onClick={()=>handleDelete(toDelete.id || toDelete._id)}>Delete</button>
+            <button className="btn-orbit btn-orbit-primary" style={{ background: 'var(--orbit-danger)' }} onClick={()=>handleDelete(toDelete.id || toDelete._id)}>Archive</button>
           </div>
         </Modal>
       </div>

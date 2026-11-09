@@ -1,7 +1,7 @@
 import React from 'react'
-import { categories, technologies } from '../data/templates'
+import { categories as defaultCategories, technologies } from '../data/templates'
 
-export default function FilterSidebar({ filters, setFilters, onClear }) {
+export default function FilterSidebar({ filters, setFilters, onClear, categories = defaultCategories }) {
   const toggleTech = (t) => {
     setFilters(f => ({
       ...f,

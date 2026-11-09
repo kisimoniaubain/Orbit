@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { loadProducts } from '../lib/products'
+import { templates } from '../data/templates'
 import { register } from '../lib/auth'
 import { Eye, EyeOff } from 'lucide-react'
 
@@ -45,7 +45,7 @@ export default function Register() {
     if (googleDiv.current) window.google.accounts.id.renderButton(googleDiv.current, { theme: 'outline', size: 'large', width: 320 })
   }, [])
 
-  useEffect(() => { loadProducts().then(list => setScrollImages(list.map(t => t.image))) }, [])
+  useEffect(() => { setScrollImages(templates.map(template => template.image)) }, [])
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
   const submit = (e) => {
     e.preventDefault()
@@ -142,5 +142,4 @@ export default function Register() {
     </div>
   )
 }
-
 

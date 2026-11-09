@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../lib/api'
-import { loadProducts } from '../lib/products'
+import { templates } from '../data/templates'
 
 export default function Verify() {
   const navigate = useNavigate()
@@ -15,7 +15,7 @@ export default function Verify() {
   const [message, setMessage] = useState('')
   const [scrollImages, setScrollImages] = useState([])
 
-  useEffect(() => { loadProducts().then(list => setScrollImages(list.map(t => t.image))) }, [])
+  useEffect(() => { setScrollImages(templates.map(template => template.image)) }, [])
 
   useEffect(() => {
     if (emailParam && codeParam) {

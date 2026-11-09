@@ -18,6 +18,7 @@ import AdminTemplates from './pages/AdminTemplates'
 import AdminUsers from './pages/AdminUsers'
 import Cart from './pages/Cart'
 import Categories from './pages/Categories'
+import CheckoutSuccess from './pages/CheckoutSuccess'
 import Contact from './pages/Contact'
 import Downloads from './pages/Downloads'
 import Favorites from './pages/Favorites'
@@ -25,7 +26,6 @@ import Help from './pages/Help'
 import Licensing from './pages/Licensing'
 import NotFound from './pages/NotFound'
 import Products from './pages/Products'
-import ProductDetail from './pages/ProductDetail'
 import Preview from './pages/Preview'
 import Profile from './pages/Profile'
 import Purchases from './pages/Purchases'
@@ -57,7 +57,7 @@ const App = () => {
         <Route path="/free" element={<Navigate to="/templates?price=free" replace />} />
         <Route path="/premium" element={<Navigate to="/templates?price=premium" replace />} />
         <Route path="/products" element={<Products />} />
-        <Route path="/product/:id" element={<ProductDetail />} />
+        <Route path="/product/:id" element={<TemplateDetails />} />
         <Route path="/login" element={<Login />} />
         <Route path="/signin" element={<SignIn />} />
         <Route path="/register" element={<Register />} />
@@ -65,6 +65,7 @@ const App = () => {
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/favorites" element={<Favorites />} />
         <Route path="/cart" element={<Cart />} />
+        <Route path="/checkout/success" element={<CheckoutSuccess />} />
         <Route path="/purchases" element={<Purchases />} />
         <Route path="/downloads" element={<Downloads />} />
         <Route path="/profile" element={<Profile />} />

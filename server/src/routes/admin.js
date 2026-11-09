@@ -14,18 +14,31 @@ function escapeHtml(value = '') {
 }
 
 router.get('/stats', auth, auth.admin, async (req, res) => {
-  const [users, products, purchases, reviews] = await Promise.all([
+  const [users, products, published, purchases, reviews, revenueAgg, recentPurchases, recentUsers] = await Promise.all([
     User.countDocuments(),
     Product.countDocuments(),
-    Purchase.countDocuments(),
+    Product.countDocuments({ published: { $ne: false } }),
+    Purchase.countDocuments({ status: 'completed' }),
     Review.countDocuments(),
+    Purchase.aggregate([
+      { $match: { status: 'completed' } },
+      { $group: { _id: null, total: { $sum: '$amount' } } },
+    ]),
+    Purchase.find({ status: 'completed' }).populate('user', 'name email').populate('product', 'name').sort({ createdAt: -1 }).limit(5),
+    User.find().select('-passwordHash').sort({ createdAt: -1 }).limit(5),
   ])
-  const published = await Product.countDocuments({ /* no published field yet */ })
-  const revenueAgg = await Purchase.aggregate([{ $group: { _id: null, total: { $sum: '$amount' } } }])
   const revenue = revenueAgg[0]?.total || 0
-  const recentPurchases = await Purchase.find().populate('user', 'name email').populate('product', 'name').sort({ createdAt: -1 }).limit(5)
-  const recentUsers = await User.find().select('-passwordHash').sort({ createdAt: -1 }).limit(5)
-  res.json({ users, products, published: products, unpublished: 0, purchases, revenue, reviews, recentPurchases, recentUsers })
+  res.json({
+    users,
+    products,
+    published,
+    unpublished: products - published,
+    purchases,
+    revenue,
+    reviews,
+    recentPurchases,
+    recentUsers,
+  })
 })
 
 router.post('/notifications/email', auth, auth.admin, async (req, res) => {

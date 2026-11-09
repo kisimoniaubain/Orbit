@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { login } from '../lib/auth'
 import { api } from '../lib/api'
-import { loadProducts } from '../lib/products'
+import { templates } from '../data/templates'
 import { Eye, EyeOff } from 'lucide-react'
 
 export default function SignIn() {
@@ -16,9 +16,7 @@ export default function SignIn() {
   const [errors, setErrors] = useState({})
   const [scrollImages, setScrollImages] = useState([])
   const [searchParams] = useSearchParams()
-  useEffect(() => {
-    loadProducts().then(products => setScrollImages(products.map(product => product.image)))
-  }, [])
+  useEffect(() => { setScrollImages(templates.map(product => product.image)) }, [])
 
   useEffect(() => {
     const v = searchParams.get('verify')
