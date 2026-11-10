@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Eye, ShoppingCart, Heart } from 'lucide-react'
 import { isFavorite, toggleFavorite, subscribeFavorites } from '../lib/favorites'
 import { api, getToken } from '../lib/api'
+import TemplatePreview from './TemplatePreview'
 
 export function PricingBadge({ type }) {
   return type === 'free'
@@ -37,7 +38,7 @@ export default function TemplateCard({ t, onPreview }) {
   return (
     <div className="orbit-card template-card" style={{ borderRadius: 20 }}>
       <div className="preview">
-        <img src={t.image} alt={t.name} loading="lazy" />
+        <TemplatePreview product={t} compact />
         <div style={{ position: 'absolute', top: 10, right: 10 }}>
           <PricingBadge type={t.priceType} />
         </div>
@@ -71,4 +72,3 @@ export default function TemplateCard({ t, onPreview }) {
     </div>
   )
 }
-

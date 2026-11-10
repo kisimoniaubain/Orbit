@@ -1,4 +1,4 @@
-const BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000'
+export const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 
 export function getToken() { return localStorage.getItem('orbit_token') }
 export function setToken(t) { if (t) localStorage.setItem('orbit_token', t); else localStorage.removeItem('orbit_token') }
@@ -7,7 +7,7 @@ export async function api(path, options = {}) {
   const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) }
   const token = getToken()
   if (token) headers.Authorization = `Bearer ${token}`
-  const res = await fetch(BASE + path, { ...options, headers })
+  const res = await fetch(API_BASE + path, { ...options, headers })
   const text = await res.text()
   let data = null
   try { data = text ? JSON.parse(text) : null } catch { data = text }
@@ -20,7 +20,7 @@ export async function downloadFile(path, filename) {
   const token = getToken()
   if (token) headers.Authorization = `Bearer ${token}`
 
-  const res = await fetch(BASE + path, { headers })
+  const res = await fetch(API_BASE + path, { headers })
   if (!res.ok) {
     let error = res.statusText
     try {
@@ -47,10 +47,11 @@ export async function uploadFile(file) {
   const formData = new FormData()
   formData.append('file', file)
 
-  const res = await fetch(`${BASE}/api/upload`, { method: 'POST', headers, body: formData })
+  const res = await fetch(`${API_BASE}/api/upload`, { method: 'POST', headers, body: formData })
   const text = await res.text()
   let data
   try { data = text ? JSON.parse(text) : null } catch { data = null }
   if (!res.ok) throw new Error(data?.error || res.statusText || 'Upload failed')
-  return data
+  if (!data || typeof data.url !== 'string') throw new Error('The upload service returned an invalid response')
+  return { ...data, url: new URL(data.url, API_BASE).href }
 }

@@ -61,7 +61,9 @@ function normalizeProductInput(body, existing = {}) {
   for (const key of ['category', 'categoryId', 'tagline', 'description', 'version', 'license', 'demoUrl', 'downloadUrl', 'image']) {
     if (result[key] !== undefined && typeof result[key] !== 'string') throw new Error(`${key} must be text`)
   }
-  if (result.published === true && !/^\/uploads\/[a-zA-Z0-9-]+\.zip$/i.test(result.downloadUrl || '')) {
+  const isLocalPackage = /^\/uploads\/[a-zA-Z0-9-]+\.zip$/i.test(result.downloadUrl || '')
+  const isStoredPackage = /^s3:\/\/packages\/[a-zA-Z0-9._-]+\.zip$/.test(result.downloadUrl || '')
+  if (result.published === true && !isLocalPackage && !isStoredPackage) {
     throw new Error('Published products require an uploaded ZIP package')
   }
   if (result.technologies !== undefined && (!Array.isArray(result.technologies) || result.technologies.some(item => typeof item !== 'string'))) {

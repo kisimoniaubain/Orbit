@@ -2,9 +2,11 @@ const express = require('express')
 const fs = require('fs')
 const path = require('path')
 const mongoose = require('mongoose')
+const { pipeline } = require('stream/promises')
 const Purchase = require('../models/Purchase')
 const Product = require('../models/Product')
 const auth = require('../middleware/auth')
+const { getObject, getPackageKey, isObjectStorageConfigured, objectExists } = require('../storage/objectStorage')
 const router = express.Router()
 const stripe = process.env.STRIPE_SECRET_KEY ? require('stripe')(process.env.STRIPE_SECRET_KEY) : null
 const uploadsDir = path.resolve(__dirname, '..', '..', 'uploads')
@@ -30,8 +32,10 @@ async function findPublishedProduct(id) {
   return Product.findOne({ published: { $ne: false }, $or: lookup })
 }
 
-function hasUploadedPackage(product) {
+async function hasUploadedPackage(product) {
   const downloadUrl = product.downloadUrl || ''
+  const packageKey = getPackageKey(downloadUrl)
+  if (packageKey) return isObjectStorageConfigured() && objectExists(packageKey)
   if (!/^\/uploads\/[a-zA-Z0-9-]+\.zip$/i.test(downloadUrl)) return false
   const filePath = path.resolve(uploadsDir, path.basename(downloadUrl))
   return filePath.startsWith(`${uploadsDir}${path.sep}`) && fs.existsSync(filePath) && fs.statSync(filePath).isFile()
@@ -118,7 +122,11 @@ router.post('/checkout', auth, async (req, res) => {
     if (!availableProducts.length) {
       return res.status(409).json({ error: 'You already own every product in this cart', alreadyOwned: true })
     }
-    const missingPackage = availableProducts.find(product => !hasUploadedPackage(product))
+    const packageAvailability = await Promise.all(availableProducts.map(async product => ({
+      product,
+      exists: await hasUploadedPackage(product),
+    })))
+    const missingPackage = packageAvailability.find(item => !item.exists)?.product
     if (missingPackage) {
       return res.status(409).json({ error: `${missingPackage.name} is not available for download yet` })
     }
@@ -231,6 +239,20 @@ router.get('/:id/download', auth, async (req, res) => {
     if (!purchase?.product?.downloadUrl) return res.status(404).json({ error: 'Download not available for this purchase' })
 
     const downloadUrl = purchase.product.downloadUrl
+    const packageKey = getPackageKey(downloadUrl)
+    if (packageKey) {
+      if (!isObjectStorageConfigured() || !(await objectExists(packageKey))) {
+        return res.status(404).json({ error: 'Download file not found' })
+      }
+      const object = await getObject(packageKey)
+      if (!object.Body) throw new Error('Stored package has no response body')
+      await Product.updateOne({ _id: purchase.product._id }, { $inc: { downloads: 1 } })
+      res.set('Content-Type', 'application/zip')
+      res.attachment(path.basename(packageKey))
+      await pipeline(object.Body, res)
+      return
+    }
+
     if (/^https:\/\//i.test(downloadUrl)) {
       await Product.updateOne({ _id: purchase.product._id }, { $inc: { downloads: 1 } })
       return res.redirect(downloadUrl)
@@ -248,6 +270,7 @@ router.get('/:id/download', auth, async (req, res) => {
   } catch (error) {
     if (error.name === 'CastError') return res.status(404).json({ error: 'Purchase not found' })
     console.error('Authorized download failed:', error.message)
+    if (res.headersSent) return res.destroy(error)
     res.status(500).json({ error: 'Could not download this product' })
   }
 })

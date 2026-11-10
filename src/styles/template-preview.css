@@ -1,0 +1,62 @@
+.template-preview-stage {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  min-height: 580px;
+  overflow: auto;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.template-preview-frame {
+  display: block;
+  flex: 0 0 auto;
+  height: min(78vh, 900px);
+  min-height: 580px;
+  border: 0;
+  background: #fff;
+}
+
+.template-preview-card-stage {
+  position: absolute;
+  inset: 0;
+  container-type: inline-size;
+  aspect-ratio: auto;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 0;
+  pointer-events: none;
+}
+
+.template-preview-card-frame {
+  position: absolute;
+  top: 0;
+  left: 0;
+  flex: none;
+  min-height: 0;
+  max-width: none;
+  border: 0;
+  transform-origin: top left;
+  pointer-events: none;
+}
+
+@media (max-width: 767.98px) {
+  .template-preview-stage {
+    justify-content: flex-start;
+    min-height: 520px;
+  }
+
+  .template-preview-frame {
+    height: 72vh;
+    min-height: 520px;
+  }
+}
+
+.template-preview-card-stage {
+  min-height: 0;
+}
+
+.template-preview-card-frame {
+  height: 760px;
+  min-height: 0;
+}
