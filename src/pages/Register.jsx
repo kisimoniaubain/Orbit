@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { templates } from '../data/templates'
 import { register } from '../lib/auth'
+import { API_BASE } from '../lib/api'
 import { Eye, EyeOff } from 'lucide-react'
 
 export default function Register() {
@@ -17,7 +18,7 @@ export default function Register() {
     try {
       const ui = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: `Bearer ${accessToken}` } })
       const payload = await ui.json()
-      const data = await (await fetch('http://localhost:5000/api/auth/google', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: payload.name, email: payload.email, picture: payload.picture }) })).json()
+      const data = await (await fetch(`${API_BASE}/api/auth/google`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: payload.name, email: payload.email, picture: payload.picture }) })).json()
       if (data.requiresVerification) {
         navigate('/verify?email=' + encodeURIComponent(data.email || payload.email))
       } else {

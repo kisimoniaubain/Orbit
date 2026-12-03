@@ -28,6 +28,16 @@ npm run dev
 
 API: http://localhost:5000
 
+To deploy the frontend and backend together on one Render Web Service, set the
+service settings to:
+
+- Root directory: `server`
+- Build command: `npm install && npm run build`
+- Start command: `npm start`
+
+The backend serves the built frontend from the same origin; `VITE_API_URL` is
+optional and defaults to that origin in production.
+
 The admin Notifications page sends announcements to active registered email addresses
 using BCC batches. Account sign-in verification emails are sent to the individual
 account's email address. Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`,

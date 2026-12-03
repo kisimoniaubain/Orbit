@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { login } from '../lib/auth'
-import { api } from '../lib/api'
+import { API_BASE, api } from '../lib/api'
 import { templates } from '../data/templates'
 import { Eye, EyeOff } from 'lucide-react'
 
@@ -85,7 +85,7 @@ export default function SignIn() {
         if (resp.access_token) {
           fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: `Bearer ${resp.access_token}` } })
             .then(r => r.json())
-            .then(payload => fetch('http://localhost:5000/api/auth/google', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: payload.name, email: payload.email, picture: payload.picture }) }))
+            .then(payload => fetch(`${API_BASE}/api/auth/google`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: payload.name, email: payload.email, picture: payload.picture }) }))
             .then(r => r.json())
             .then(data => {
               if (data.requiresVerification) {

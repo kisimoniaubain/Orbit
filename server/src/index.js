@@ -86,5 +86,19 @@ app.use('/api/admin', require('./routes/admin'))
 app.post('/api/stripe-webhook', purchaseRoutes.handleStripeWebhook)
 
 app.get('/api/health', (req, res) => res.json({ ok: true }))
+const frontendDistDir = path.resolve(__dirname, '..', '..', 'dist')
+const frontendIndex = path.join(frontendDistDir, 'index.html')
+if (fs.existsSync(frontendIndex)) {
+  app.use(express.static(frontendDistDir))
+  app.get('*', (req, res, next) => {
+    if (req.path === '/api' || req.path.startsWith('/api/')
+      || req.path === '/uploads' || req.path.startsWith('/uploads/')) {
+      return next()
+    }
+    res.sendFile(frontendIndex, error => {
+      if (error && !res.headersSent) next(error)
+    })
+  })
+}
 const port = process.env.PORT || 5000
 app.listen(port, () => console.log('Server on', port))
