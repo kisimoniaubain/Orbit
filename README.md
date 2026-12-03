@@ -49,28 +49,20 @@ and `SMTP_FROM` in `server/.env` before sending.
 - Product records and upload files are required before an item can be purchased.
   Admins can upload a product image and ZIP package from the product editor; ZIPs
   are only served through an authenticated purchase download.
-- For hosted file storage, set `AWS_BUCKET_NAME` and `AWS_REGION` in
-  `server/.env` and provide AWS credentials through an IAM role or
-  `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`. The bucket should remain private;
-  UI8 does not publish its storage provider, so this uses standard S3-compatible
-  object storage rather than claiming to use UI8's internal service. The server
-  signs short-lived image URLs and streams purchased ZIPs only after
-  checking ownership. Grant the server role `s3:PutObject` and `s3:GetObject` on
-  the bucket's `media/*` and `packages/*` keys. Set `AWS_S3_ENDPOINT` for an
-  S3-compatible provider. Without a bucket configured, development continues to
-  use `server/uploads/`. Running the seed with object storage configured migrates
-  existing local product images and packages, and generates managed starter ZIPs
-  in the bucket.
+- Uploaded product images and ZIP packages are stored on the backend's local
+  filesystem in `server/uploads/` by default. Set `UPLOADS_DIR` to change this
+  location. On Render, mount a persistent disk at that directory (or configure
+  `UPLOADS_DIR` to match the disk's mount path) to keep uploads across deploys
+  and restarts; without a persistent disk, uploaded files can be lost.
 - Catalog entries without a live demo URL show a category-based visual concept
   preview with desktop, tablet, and mobile layouts. The preview is illustrative;
   the uploaded product package is the final source of truth.
 - Run `cd server && npm run seed` to add missing starter catalog listings and
   generate a downloadable ZIP for each seeded listing that has no package yet.
   The seed is idempotent, does not delete existing products, and preserves
-  existing admin-uploaded packages. Without a configured bucket, generated ZIPs
-  are stored in the ignored `server/uploads/` directory; with object storage,
-  they   are stored under the private `packages/` bucket prefix. Each generated listing
-  has its own palette, typography, component treatment, and product-specific page
+  existing admin-uploaded packages. Generated ZIPs are stored in the ignored
+  upload directory. Each generated listing has its own palette, typography,
+  component treatment, and product-specific page
   copy, as well as
   layouts and interactions matched to its type: portfolio project filters and
   lightboxes, a persistent demo shop basket, restaurant menu switching, searchable

@@ -2,9 +2,7 @@ const fs = require('fs/promises')
 const path = require('path')
 const zlib = require('zlib')
 const createFullTemplate = require('./createFullTemplate')
-const { isObjectStorageConfigured, objectExists, putObject } = require('../storage/objectStorage')
-
-const uploadsDir = path.resolve(__dirname, '..', '..', 'uploads')
+const { uploadsDir } = require('../storage/uploadsDirectory')
 const CRC_TABLE = new Uint32Array(256)
 
 for (let index = 0; index < CRC_TABLE.length; index += 1) {
@@ -98,13 +96,7 @@ function safeSlug(product) {
 async function createStarterPackage(product) {
   const slug = safeSlug(product)
   const filename = `starter-template-${slug}-v9.zip`
-  const key = `packages/${filename}`
   const zip = createZip(createFullTemplate(product))
-
-  if (isObjectStorageConfigured()) {
-    await putObject(key, zip, 'application/zip')
-    return `s3://${key}`
-  }
 
   const filePath = path.join(uploadsDir, filename)
   const temporaryPath = `${filePath}.${process.pid}.tmp`
@@ -128,7 +120,6 @@ function isGeneratedStarterPackage(downloadUrl, product) {
 
 async function starterPackageExists(product) {
   const filename = `starter-template-${safeSlug(product)}-v9.zip`
-  if (isObjectStorageConfigured()) return objectExists(`packages/${filename}`)
   const filePath = path.join(uploadsDir, filename)
   try {
     await fs.access(filePath)
